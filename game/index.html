@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkbound Atlas — a roguelike deckbuilder</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:Georgia,'Times New Roman',serif;color:#f3e9d2;overflow:hidden;
+ background:radial-gradient(1200px 700px at 70% -10%,#3a2a5e 0,transparent 60%),
+ radial-gradient(900px 600px at 10% 110%,#173a3a 0,transparent 55%),
+ linear-gradient(160deg,#14101f,#1d1630 55%,#101820)}
+#app{height:100%;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:8px 16px;background:rgba(10,8,20,.72);
+ border-bottom:1px solid #6b5836;font-size:15px;flex-wrap:wrap}
+header b{letter-spacing:.14em;color:#e8c877}
+.pill{background:#241b3a;border:1px solid #6b5836;border-radius:999px;padding:2px 11px;white-space:nowrap}
+.pill.hp{border-color:#a34}.pill.gold{color:#ffd76a}
+button{font:inherit;cursor:pointer;background:linear-gradient(#4a3566,#2e2148);color:#f3e9d2;
+ border:1px solid #a8874f;border-radius:8px;padding:6px 14px}
+button:hover:not(:disabled){filter:brightness(1.25)}button:disabled{opacity:.38;cursor:default}
+main{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
+h1{font-size:64px;margin:0;letter-spacing:.06em;color:#f0d48a;text-shadow:0 4px 30px #7a4fd0}
+h2{margin:0;color:#e8c877;letter-spacing:.08em}
+.sub{max-width:640px;text-align:center;line-height:1.5;color:#d8cba8}
+.big{font-size:20px;padding:12px 34px;border-radius:12px}
+/* combat */
+#arena{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:space-between;padding:6px 46px 0;min-height:0}
+.hero,.foe{text-align:center;position:relative}
+.hero .fig,.foe .fig{filter:drop-shadow(0 14px 18px rgba(0,0,0,.6))}
+.foes{display:flex;gap:34px;align-items:flex-end}
+.foe{cursor:pointer;border-radius:14px;padding:4px 8px}
+.foe.sel{outline:2px dashed #ffd76a}.foe.dead{opacity:.22;filter:grayscale(1)}
+.intent{display:inline-block;background:#3a1020;border:1px solid #c05a6a;color:#ffb9c2;
+ border-radius:999px;padding:2px 12px;font-size:15px;margin-bottom:4px}
+.intent.def{background:#12283a;border-color:#5a8ac0;color:#b9d9ff}
+.intent.buff{background:#2c1a44;border-color:#9a6ad0;color:#ddc2ff}
+.name{font-size:17px;color:#f0d48a;margin-top:2px}
+.hpbar{width:170px;height:16px;background:#2a0f16;border:1px solid #7a4450;border-radius:8px;margin:4px auto;position:relative;overflow:hidden}
+.hpbar i{position:absolute;inset:0;background:linear-gradient(90deg,#b03048,#e0586a);transform-origin:left}
+.hpbar span{position:relative;font-size:12px;line-height:16px;text-shadow:0 1px 2px #000}
+.status{font-size:13px;color:#cbbd97;min-height:17px}
+#log{height:26px;text-align:center;color:#ffe9b0;font-size:16px;text-shadow:0 1px 3px #000}
+#handbar{display:flex;align-items:flex-end;gap:10px;padding:2px 14px 12px}
+.pile{width:74px;height:104px;border-radius:9px;border:1px solid #a8874f;flex:none;text-align:center;
+ background:repeating-linear-gradient(45deg,#2e2148 0 8px,#241b3a 8px 16px);padding-top:14px;font-size:13px}
+.pile b{display:block;font-size:26px;color:#f0d48a}
+#energy{flex:none;text-align:center}
+#energy .orb{width:74px;height:74px;border-radius:50%;margin:auto;display:grid;place-items:center;
+ font-size:30px;color:#1a1206;background:radial-gradient(circle at 35% 30%,#fff3b0,#f5b93f 55%,#b97a12);
+ box-shadow:0 0 26px #f5b93f88;border:2px solid #ffe9a0}
+#hand{flex:1;display:flex;justify-content:center;gap:8px;min-height:196px;align-items:flex-end}
+.card{width:138px;height:192px;border-radius:12px;padding:8px;position:relative;flex:none;cursor:pointer;
+ background:linear-gradient(165deg,hsl(var(--h) 45% 30%),hsl(var(--h) 55% 16%));
+ border:2px solid #8a744a;box-shadow:0 10px 22px rgba(0,0,0,.55);transition:transform .12s}
+.card:hover{transform:translateY(-14px) scale(1.05);z-index:3}
+.card.cant{filter:grayscale(.75) brightness(.65);cursor:default}
+.card.rare{border-color:#ffd76a;box-shadow:0 0 16px #ffd76a66,0 10px 22px rgba(0,0,0,.55)}
+.card.uncommon{border-color:#7fc7e8}
+.card .cost{position:absolute;top:-9px;left:-9px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+ font-size:19px;color:#1a1206;background:radial-gradient(circle at 35% 30%,#fff3b0,#f5b93f 60%,#b97a12);border:2px solid #ffe9a0}
+.card .key{position:absolute;top:5px;right:8px;font-size:11px;color:#ffffffaa}
+.card h3{margin:2px 0 4px 22px;font-size:15px;color:#fff2cf;line-height:1.1;min-height:33px}
+.card .art{height:62px;border-radius:8px;display:grid;place-items:center;font-size:42px;color:#fff8;
+ background:radial-gradient(circle at 50% 65%,hsl(var(--h) 80% 55%/.85),hsl(var(--h) 60% 22%) 75%)}
+.card .type{text-align:center;font-size:11px;letter-spacing:.18em;color:#e8c877;margin:4px 0 2px}
+.card p{margin:0;font-size:13px;line-height:1.28;text-align:center;color:#f6ecd4}
+#endturn{flex:none;font-size:18px;padding:16px 20px;border-radius:12px}
+/* map */
+#mapwrap{position:relative;width:min(1060px,96vw);height:min(560px,74vh)}
+#mapwrap svg{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;width:56px;height:56px;margin:-28px;border-radius:50%;display:grid;place-items:center;
+ font-size:26px;background:radial-gradient(circle at 35% 30%,#4a3566,#241b3a);border:2px solid #6b5836;color:#cbbd97}
+.node.avail{border-color:#ffd76a;color:#ffe9a0;box-shadow:0 0 18px #ffd76a77;cursor:pointer;animation:pulse 1.4s infinite}
+.node.done{background:#173a2a;border-color:#4a9a6a;color:#9fe8bb}
+.node.boss{width:74px;height:74px;margin:-37px;font-size:36px;border-color:#c05a6a}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.legend{display:flex;gap:16px;font-size:14px;color:#d8cba8;flex-wrap:wrap;justify-content:center}
+/* reward / panels */
+.row{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.row .card{width:168px;height:234px}.row .card .art{height:88px;font-size:56px}
+.panel{background:rgba(16,12,30,.88);border:1px solid #a8874f;border-radius:16px;padding:22px 30px;
+ text-align:center;max-width:760px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.panel p{line-height:1.55;color:#e2d5b2}
+.stats{display:flex;gap:22px;justify-content:center;font-size:17px;flex-wrap:wrap}
+.stats b{color:#ffd76a;display:block;font-size:26px}
+#overlay{position:absolute;inset:0;background:rgba(6,4,14,.86);display:none;z-index:9;
+ flex-direction:column;align-items:center;padding:22px;overflow:auto}
+#overlay .grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:1080px}
+#overlay .card{cursor:default;width:124px;height:172px}
+footer{padding:5px 16px;font-size:13px;color:#a99a76;background:rgba(10,8,20,.6);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.float{position:absolute;font-size:26px;color:#ffd76a;text-shadow:0 2px 4px #000;animation:rise 1s forwards;pointer-events:none;z-index:5}
+@keyframes rise{to{transform:translateY(-56px);opacity:0}}
+</style>
+</head>
+<body>
+<div id="app">
+<header id="hud"></header>
+<main id="main"></main>
+<footer><span>Click a card (or press 1–9) to play it · click an enemy to target · E / Space ends turn · D deck · M map</span>
+<span>Inkbound Atlas — an original roguelike deckbuilder</span></footer>
+</div>
+<script type="module" src="./src/game.js"></script>
+</body>
+</html>
